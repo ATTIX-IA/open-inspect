@@ -8,7 +8,7 @@
 
 import type { SlackMessageAttachment } from "@open-inspect/shared/slack";
 
-export interface BotMessage {
+interface BotMessage {
   text?: string;
   attachments?: SlackMessageAttachment[];
   blocks?: unknown[];

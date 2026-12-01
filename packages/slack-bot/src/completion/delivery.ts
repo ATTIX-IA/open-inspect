@@ -52,16 +52,14 @@ export function shouldDeclineReply(
 }
 
 /**
- * Line an automation run may end its final message with to mark the Slack
- * thread it answers as resolved. The line is stripped from the posted reply and
- * the thread's root message gets {@link RESOLVED_REACTION}.
+ * Line (`STATUS: resolved`) an automation run may end its final message with to
+ * mark the Slack thread it answers as resolved: the line is stripped from the
+ * posted reply and the thread's root message gets {@link RESOLVED_REACTION}.
  */
-export const RESOLVED_STATUS_LINE = "STATUS: resolved";
-export const RESOLVED_REACTION = "white_check_mark";
-
 const RESOLVED_STATUS_PATTERN = /^STATUS:\s*resolved\.?$/i;
+const RESOLVED_REACTION = "white_check_mark";
 
-/** Splits a trailing {@link RESOLVED_STATUS_LINE} off an agent's final message. */
+/** Splits a trailing resolved status line off an agent's final message. */
 export function takeResolvedStatus(text: string): { text: string; resolved: boolean } {
   const lines = text.trimEnd().split("\n");
   if (!RESOLVED_STATUS_PATTERN.test(lines[lines.length - 1]?.trim() ?? "")) {
