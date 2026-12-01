@@ -115,6 +115,17 @@ nothing else.
 
 A run that opened a pull request or produced other artifacts always posts.
 
+### Marking a thread resolved
+
+If the agent's final message ends with the line `STATUS: resolved`, that line is removed from the reply and the thread's opening message gets a :white_check_mark: reaction. The line alone marks the thread without posting anything. Tell the agent when a thread counts as resolved, for example:
+
+```text
+When the issue is confirmed fixed, end your reply with the line
+STATUS: resolved.
+```
+
+Only automation threads are marked. In an interactive session the line is posted as written.
+
 ## Thread replies continue the session
 
 Authorized replies in a thread continue the same session, while the run starts, during it, and after it finishes, until the session has been idle for 7 days. An admitted reply is queued as a follow-up prompt on that session (re-spawned from a snapshot if it had gone idle), gets its own eyes reaction, and the agent posts its response while publication is allowed. A follow-up does not need to match the trigger conditions: conditions gate new runs, not replies that continue a thread. The scheduler checks the reply author's session collaboration access separately.

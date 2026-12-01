@@ -401,6 +401,11 @@ the message needs nothing from you, reply with exactly `NO_REPLY` and nothing el
 agent will answer everything it is woken for unless told otherwise. A run that opened a pull request
 or produced other artifacts always posts.
 
+A run can also **mark its thread resolved**: if the agent's final message ends with the line
+`STATUS: resolved`, that line is removed from the posted reply and the thread's opening message gets
+a ✅ (`white_check_mark`) reaction. The line alone adds the reaction without posting anything. Only
+automation completions are marked; an interactive session posts the line as written.
+
 Every reply in a thread **continues the same session** — while the run starts, during it, and after
 it finishes — until the session has been idle for 7 days, exactly like replying in an `@mention`
 thread. The reply is enqueued as a follow-up turn on that session (re-spawning it from a snapshot if
