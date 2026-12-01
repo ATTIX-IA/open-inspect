@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { processSlackCompletion, shouldDeclineReply } from "./delivery";
+import { processSlackCompletion, shouldDeclineReply, takeResolvedStatus } from "./delivery";
 import { extractAgentResponse } from "./extractor";
 import { deliverMediaArtifacts } from "./media-upload";
 import type { SlackCompletionJob } from "./job";
@@ -505,6 +505,64 @@ describe("processSlackCompletion", () => {
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain("reactions.remove");
   });
 
+  it("marks the thread root resolved and strips the status line from the reply", async () => {
+    vi.mocked(extractAgentResponse).mockResolvedValue(
+      declinedAgentResponse({ textContent: "*⚪ Bruit — rien à faire*\nSTATUS: resolved" })
+    );
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ ok: true, channel: "C123", ts: "333.444" }))
+      .mockResolvedValue(Response.json({ ok: true }));
+
+    await processSlackCompletion(
+      job({ source: "automation", threadTs: "100.000", reactionMessageTs: "100.500" }),
+      makeEnv()
+    );
+
+    const calls = fetchMock.mock.calls.map(([url, init]) => ({
+      url: String(url),
+      body: JSON.parse(String(init?.body)) as Record<string, unknown>,
+    }));
+    expect(calls.map((call) => call.url.split("/").pop())).toEqual([
+      "chat.postMessage",
+      "reactions.add",
+      "reactions.remove",
+    ]);
+    expect(JSON.stringify(calls[0]?.body.blocks)).toContain("Bruit");
+    expect(JSON.stringify(calls[0]?.body.blocks)).not.toContain("STATUS");
+    expect(calls[1]?.body).toMatchObject({ timestamp: "100.000", name: "white_check_mark" });
+  });
+
+  it("marks the thread resolved without posting when the status line is the whole reply", async () => {
+    vi.mocked(extractAgentResponse).mockResolvedValue(
+      declinedAgentResponse({ textContent: "STATUS: resolved" })
+    );
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ ok: true }));
+
+    await processSlackCompletion(job({ source: "automation" }), makeEnv());
+
+    expect(fetchMock.mock.calls.map(([url]) => String(url).split("/").pop())).toEqual([
+      "reactions.add",
+      "reactions.remove",
+    ]);
+  });
+
+  it("leaves the status line visible and adds no reaction for an interactive session", async () => {
+    vi.mocked(extractAgentResponse).mockResolvedValue(
+      declinedAgentResponse({ textContent: "Done.\nSTATUS: resolved" })
+    );
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ ok: true, channel: "C123", ts: "333.444" }))
+      .mockResolvedValue(Response.json({ ok: true }));
+
+    await processSlackCompletion(job({ source: "session" }), makeEnv());
+
+    const urls = fetchMock.mock.calls.map(([url]) => String(url).split("/").pop());
+    expect(urls).not.toContain("reactions.add");
+    expect(String(fetchMock.mock.calls[0]?.[1]?.body)).toContain("STATUS: resolved");
+  });
+
   it("posts the interactive fallback when a session produces the sentinel", async () => {
     vi.mocked(extractAgentResponse).mockResolvedValue(declinedAgentResponse());
     const fetchMock = vi
@@ -564,5 +622,23 @@ describe("shouldDeclineReply", () => {
       mediaArtifacts: [{ id: "image-1", type: "screenshot" }],
     });
     expect(shouldDeclineReply(automation, withMedia)).toBe(false);
+  });
+});
+
+describe("takeResolvedStatus", () => {
+  it("strips a trailing status line regardless of case, spacing or a period", () => {
+    for (const line of ["STATUS: resolved", "status:resolved", "  Status: Resolved.  "]) {
+      expect(takeResolvedStatus(`Report\n${line}\n`)).toEqual({ text: "Report", resolved: true });
+    }
+  });
+
+  it("ignores the status line anywhere but last", () => {
+    const text = "STATUS: resolved\nbut the error is back";
+    expect(takeResolvedStatus(text)).toEqual({ text, resolved: false });
+  });
+
+  it("ignores a status line that is part of a sentence", () => {
+    const text = "I will write STATUS: resolved once the logs are clean";
+    expect(takeResolvedStatus(text)).toEqual({ text, resolved: false });
   });
 });

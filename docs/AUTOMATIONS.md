@@ -366,9 +366,11 @@ legacy integrations that post without a user. The list limits people too, so add
 anyone else who should still trigger the automation. The Open-Inspect bot's own messages never
 trigger an automation.
 
-Only a bot message's `text` is read. An integration that posts its content only in attachments or
-blocks, with empty `text`, triggers nothing, and one that sets `text` to a short fallback is matched
-on that fallback alone.
+A bot message is read whole. Its `text` is joined with the pretext, title and link, text, fields,
+and footer of each legacy attachment and with the text of its blocks, one piece per line, and a
+repeated piece is kept once. Conditions match that text and the agent receives it, so an integration
+that posts only attachments or blocks, such as Google Cloud Monitoring, still triggers. A person's
+message is read from `text` alone.
 
 A bot can start a run but never continues one: continuing a thread's session needs a Slack user
 linked to an Open-Inspect account, so a bot's reply in a thread that already has a session is
@@ -398,6 +400,11 @@ that need nothing from it. Mention the sentinel in the automation's instructions
 the message needs nothing from you, reply with exactly `NO_REPLY` and nothing else"_ — since the
 agent will answer everything it is woken for unless told otherwise. A run that opened a pull request
 or produced other artifacts always posts.
+
+A run can also **mark its thread resolved**: if the agent's final message ends with the line
+`STATUS: resolved`, that line is removed from the posted reply and the thread's opening message gets
+a ✅ (`white_check_mark`) reaction. The line alone adds the reaction without posting anything. Only
+automation completions are marked; an interactive session posts the line as written.
 
 Every reply in a thread **continues the same session** — while the run starts, during it, and after
 it finishes — until the session has been idle for 7 days, exactly like replying in an `@mention`

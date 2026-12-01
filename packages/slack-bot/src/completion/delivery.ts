@@ -1,4 +1,4 @@
-import { postBlocks, postMessage, removeReaction } from "@open-inspect/shared/slack";
+import { addReaction, postBlocks, postMessage, removeReaction } from "@open-inspect/shared/slack";
 import type { AgentResponse } from "@open-inspect/shared/types/artifacts";
 import { ProtectedReadError } from "@open-inspect/shared/completion/extractor";
 import type { Env } from "../types";
@@ -49,6 +49,25 @@ export function shouldDeclineReply(
 
   const text = response.textContent.trim();
   return text === "" || NO_REPLY_PATTERN.test(text);
+}
+
+/**
+ * Line an automation run may end its final message with to mark the Slack
+ * thread it answers as resolved. The line is stripped from the posted reply and
+ * the thread's root message gets {@link RESOLVED_REACTION}.
+ */
+export const RESOLVED_STATUS_LINE = "STATUS: resolved";
+export const RESOLVED_REACTION = "white_check_mark";
+
+const RESOLVED_STATUS_PATTERN = /^STATUS:\s*resolved\.?$/i;
+
+/** Splits a trailing {@link RESOLVED_STATUS_LINE} off an agent's final message. */
+export function takeResolvedStatus(text: string): { text: string; resolved: boolean } {
+  const lines = text.trimEnd().split("\n");
+  if (!RESOLVED_STATUS_PATTERN.test(lines[lines.length - 1]?.trim() ?? "")) {
+    return { text, resolved: false };
+  }
+  return { text: lines.slice(0, -1).join("\n").trimEnd(), resolved: true };
 }
 
 export type SlackCompletionDeliveryResult =
@@ -107,6 +126,13 @@ export async function processSlackCompletion(
     shouldClearReaction = true;
     agentResponse.error = agentResponse.error || job.error;
 
+    let resolved = false;
+    if (job.source === "automation" && job.success && agentResponse.success) {
+      const status = takeResolvedStatus(agentResponse.textContent);
+      agentResponse.textContent = status.text;
+      resolved = status.resolved;
+    }
+
     if (
       !agentResponse.textContent &&
       agentResponse.toolCalls.length === 0 &&
@@ -156,6 +182,7 @@ export async function processSlackCompletion(
         tool_call_count: agentResponse.toolCalls.length,
         duration_ms: Date.now() - startTime,
       });
+      if (resolved) await markThreadResolved(env, job.channel, job.threadTs, job.traceId);
       return { kind: "ack" };
     }
 
@@ -187,6 +214,7 @@ export async function processSlackCompletion(
       // A network error can be ambiguous; replaying the job may duplicate a Slack completion.
       return { kind: "ack" };
     }
+    if (resolved) await markThreadResolved(env, job.channel, job.threadTs, job.traceId);
 
     if (
       unavailableMedia > 0 &&
@@ -230,6 +258,34 @@ export async function processSlackCompletion(
     if (shouldClearReaction && job.reactionMessageTs) {
       await clearThinkingReaction(env, job.channel, job.reactionMessageTs, job.traceId);
     }
+  }
+}
+
+async function markThreadResolved(
+  env: Env,
+  channel: string,
+  threadTs: string,
+  traceId?: string
+): Promise<void> {
+  try {
+    const result = await addReaction(env.SLACK_BOT_TOKEN, channel, threadTs, RESOLVED_REACTION);
+    if (!result.ok && result.error !== "already_reacted") {
+      log.warn("slack.reaction.add", {
+        trace_id: traceId,
+        channel,
+        message_ts: threadTs,
+        reaction: RESOLVED_REACTION,
+        slack_error: result.error,
+      });
+    }
+  } catch (error) {
+    log.warn("slack.reaction.add", {
+      trace_id: traceId,
+      channel,
+      message_ts: threadTs,
+      reaction: RESOLVED_REACTION,
+      error: error instanceof Error ? error : new Error(String(error)),
+    });
   }
 }
 

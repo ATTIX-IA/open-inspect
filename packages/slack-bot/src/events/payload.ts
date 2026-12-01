@@ -37,6 +37,8 @@ export const slackEventPayloadSchema = z.object({
       subtype: z.string().optional(),
       files: z.array(slackMessageFileSchema).optional(),
       attachments: z.array(slackMessageAttachmentSchema).optional(),
+      /** Block Kit layout; read only for bot message text, so left unparsed here. */
+      blocks: z.array(z.unknown()).optional(),
     })
     .optional(),
 });

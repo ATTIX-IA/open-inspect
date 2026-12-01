@@ -7,13 +7,19 @@
  * path stays cheap.
  */
 
-import { addReaction, getChannelInfo, getPermalink } from "@open-inspect/shared/slack";
+import {
+  addReaction,
+  getChannelInfo,
+  getPermalink,
+  type SlackMessageAttachment,
+} from "@open-inspect/shared/slack";
 import {
   normalizeSlackEvent,
   type SlackAutomationEvent,
   type SlackChannelMeta,
 } from "@open-inspect/shared/triggers";
 import type { Env } from "./types";
+import { botMessageText } from "./bot-message-text";
 import { channelTriggerAuthor } from "./dm-utils";
 import { getWatchedChannels } from "./classifier/repos";
 import { getBotIdentity } from "./bot-identity";
@@ -38,7 +44,8 @@ const slackTriggerForwardResponseSchema = z.object({
  * 1. Bot identity (fail closed — no id ⇒ skip, since mention suppression needs it).
  * 2. Structural candidacy, self-exclusion + mention suppression
  *    (`channelTriggerAuthor`). Other bots' messages pass with their `bot_id`; the
- *    control plane applies each automation's bot-message setting.
+ *    control plane applies each automation's bot-message setting. A bot message
+ *    is read whole: its attachments and blocks join its `text`.
  * 3. Watched-channel pre-filter (cached) — avoids forwarding every channel message.
  * 4. Normalize (+ best-effort channel name/permalink) and forward.
  */
@@ -53,6 +60,8 @@ export async function handleChannelTrigger(
     user?: string;
     thread_ts?: string;
     bot_id?: string;
+    attachments?: SlackMessageAttachment[];
+    blocks?: unknown[];
   },
   env: Env,
   traceId: string | undefined
@@ -63,7 +72,8 @@ export async function handleChannelTrigger(
     return;
   }
 
-  const author = channelTriggerAuthor(event, identity);
+  const text = event.bot_id ? botMessageText(event) : event.text;
+  const author = channelTriggerAuthor({ ...event, text }, identity);
   if (!author) {
     return;
   }
@@ -76,7 +86,7 @@ export async function handleChannelTrigger(
 
   const channelMeta = await fetchChannelMeta(env, channel, event.ts!);
   const normalized = normalizeSlackEvent(
-    { ...author, channel, ts: event.ts!, thread_ts: event.thread_ts, text: event.text! },
+    { ...author, channel, ts: event.ts!, thread_ts: event.thread_ts, text: text! },
     identity.userId,
     channelMeta
   );

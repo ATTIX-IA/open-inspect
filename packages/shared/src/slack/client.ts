@@ -508,6 +508,9 @@ export type SlackMessageFile = z.infer<typeof slackMessageFileSchema>;
  * only place that body exists on the new message. A pasted Slack message link
  * produces an attachment with `is_msg_unfurl` but not `is_share`. Callers that
  * read message bodies must use `is_share` as the positive discriminator.
+ *
+ * Integrations such as alerting tools post legacy attachments that carry their
+ * content in `pretext`, `title`, `text`, `fields` and `footer` instead.
  */
 export const slackMessageAttachmentSchema = z.object({
   /** Set when the attachment is a shared/forwarded Slack message. */
@@ -530,6 +533,15 @@ export const slackMessageAttachmentSchema = z.object({
   from_url: z.string().optional(),
   /** Files the shared message carried, Slack-hosted like any message file. */
   files: z.array(slackMessageFileSchema).optional(),
+  /** Line shown above a legacy attachment. */
+  pretext: z.string().optional(),
+  title: z.string().optional(),
+  title_link: z.string().optional(),
+  /** Label/value pairs of a legacy attachment. */
+  fields: z
+    .array(z.object({ title: z.string().optional(), value: z.string().optional() }))
+    .optional(),
+  footer: z.string().optional(),
 });
 
 export type SlackMessageAttachment = z.infer<typeof slackMessageAttachmentSchema>;
