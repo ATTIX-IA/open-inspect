@@ -373,6 +373,144 @@ describe("channel-message automation triggers (POST /events)", () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
+    describe("content outside text", () => {
+      async function forwardedText(event: Record<string, unknown>) {
+        const env = makeEnv({ watched: ["C123"] });
+        const ctx = makeCtx();
+        await app.fetch(channelMessageRequest(event), env, ctx);
+        await flushWaitUntil(ctx);
+        const forwarded = forwardedFrom(env);
+        expect(forwarded).toHaveLength(1);
+        expect(String(forwarded[0].contextBlock)).toContain(String(forwarded[0].text));
+        return forwarded[0].text;
+      }
+
+      it("reads a Google Cloud Monitoring alert posted only as an attachment", async () => {
+        const text = await forwardedText({
+          subtype: "bot_message",
+          user: undefined,
+          bot_id: "BGCP",
+          text: "",
+          attachments: [
+            {
+              color: "#d32f2f",
+              fallback: "Incident #0.abc is open for [PROD] API log errors",
+              title: "Incident #0.abc is open for [PROD] API log errors",
+              title_link: "https://console.cloud.google.com/monitoring/alerting/incidents/0.abc",
+              text: "Log match condition fired",
+              fields: [
+                { title: "Message", value: "TypeError: x is undefined", short: false },
+                { title: "Policy", value: "[PROD] API log errors", short: true },
+              ],
+              footer: "Google Cloud Monitoring",
+            },
+          ],
+        });
+
+        expect(text).toBe(
+          [
+            "Incident #0.abc is open for [PROD] API log errors (https://console.cloud.google.com/monitoring/alerting/incidents/0.abc)",
+            "Log match condition fired",
+            "Message: TypeError: x is undefined",
+            "Policy: [PROD] API log errors",
+            "Google Cloud Monitoring",
+          ].join("\n")
+        );
+      });
+
+      it("reads a bot message posted only as blocks", async () => {
+        const text = await forwardedText({
+          bot_id: "BALERTS",
+          text: "",
+          blocks: [
+            { type: "header", text: { type: "plain_text", text: "High CPU on api-1" } },
+            {
+              type: "section",
+              text: { type: "mrkdwn", text: "*CPU* above 90% for 5m" },
+              fields: [{ type: "mrkdwn", text: "*Host:* api-1" }],
+              accessory: { type: "button", text: { type: "plain_text", text: "Open" } },
+            },
+            {
+              type: "rich_text",
+              elements: [
+                {
+                  type: "rich_text_section",
+                  elements: [
+                    { type: "text", text: "Runbook: " },
+                    { type: "link", url: "https://runbooks.test/cpu", text: "CPU" },
+                  ],
+                },
+                {
+                  type: "rich_text_list",
+                  elements: [
+                    {
+                      type: "rich_text_section",
+                      elements: [{ type: "text", text: "restart api-1" }],
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              type: "context",
+              elements: [
+                { type: "mrkdwn", text: "Datadog" },
+                { type: "image", image_url: "https://img.test/dd.png", alt_text: "logo" },
+              ],
+            },
+            {
+              type: "actions",
+              elements: [{ type: "button", text: { type: "plain_text", text: "Acknowledge" } }],
+            },
+          ],
+        });
+
+        expect(text).toBe(
+          [
+            "High CPU on api-1",
+            "*CPU* above 90% for 5m",
+            "*Host:* api-1",
+            "Runbook: CPU (https://runbooks.test/cpu)",
+            "restart api-1",
+            "Datadog",
+          ].join("\n")
+        );
+      });
+
+      it("reads an attachment's fallback when it has nothing else", async () => {
+        const text = await forwardedText({
+          bot_id: "BHOOK",
+          text: "",
+          attachments: [{ fallback: "Deploy finished" }],
+        });
+
+        expect(text).toBe("Deploy finished");
+      });
+
+      it("keeps one copy of text that the blocks repeat", async () => {
+        const text = await forwardedText({
+          bot_id: "BCI",
+          text: "Build failed on main",
+          blocks: [
+            { type: "section", text: { type: "mrkdwn", text: "Build failed on main" } },
+            { type: "context", elements: [{ type: "mrkdwn", text: "CI" }] },
+          ],
+        });
+
+        expect(text).toBe("Build failed on main\nCI");
+      });
+
+      it("reads only a person's text, not their attachments or blocks", async () => {
+        const text = await forwardedText({
+          text: "the deploy job keeps failing",
+          attachments: [{ title: "Build #12", text: "failed" }],
+          blocks: [{ type: "section", text: { type: "mrkdwn", text: "unfurled" } }],
+        });
+
+        expect(text).toBe("the deploy job keeps failing");
+      });
+    });
+
     it("drops a bot_message subtype that carries no bot_id", async () => {
       const env = makeEnv({ watched: ["C123"] });
       const ctx = makeCtx();
