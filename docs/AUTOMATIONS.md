@@ -366,9 +366,11 @@ legacy integrations that post without a user. The list limits people too, so add
 anyone else who should still trigger the automation. The Open-Inspect bot's own messages never
 trigger an automation.
 
-Only a bot message's `text` is read. An integration that posts its content only in attachments or
-blocks, with empty `text`, triggers nothing, and one that sets `text` to a short fallback is matched
-on that fallback alone.
+A bot message is read whole. Its `text` is joined with the pretext, title and link, text, fields,
+and footer of each legacy attachment and with the text of its blocks, one piece per line, and a
+repeated piece is kept once. Conditions match that text and the agent receives it, so an integration
+that posts only attachments or blocks, such as Google Cloud Monitoring, still triggers. A person's
+message is read from `text` alone.
 
 A bot can start a run but never continues one: continuing a thread's session needs a Slack user
 linked to an Open-Inspect account, so a bot's reply in a thread that already has a session is

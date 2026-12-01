@@ -81,7 +81,7 @@ Only the message text reaches the agent (up to 8 KB). Attachments are not forwar
 
 Messages posted by other bots and integrations, such as alerting tools, CI notifications, and incoming webhooks, are ignored by default. Turn on **Trigger on bot messages** to let them start runs. The automation must also have a **Slack User** include condition listing the bot ids allowed to trigger it; saving is refused without one. That list limits people too, so add the user ids of anyone else who should still trigger the automation. The OpenInspect bot's own messages never trigger an automation.
 
-- Only a bot message's text is read. An integration that posts its content only in attachments or blocks triggers nothing.
+- A bot message is read whole: its text is joined with the titles, links, text, and fields of its attachments and with the text of its blocks. An integration that posts only attachments or blocks, such as Google Cloud Monitoring, still triggers.
 - A bot can start a run but never continues one. Its reply in a thread that already has a session is dropped.
 - Bot messages can start at most 10 runs of one automation per hour. Later bot messages in that hour are skipped, which stops a loop where a run's output makes another bot post in the watched channel. The first skip in the hour appears in the run history; the rest are not recorded. Bot messages that arrive at the same moment can overshoot the limit, since each is checked before the others are counted. Messages from people are not limited.
 - The agent is told the message came from a bot.
@@ -147,7 +147,7 @@ Channel triggers widen who can start a coding session. Before enabling one:
 | Messages in the channel start nothing                | The app is not subscribed to `message.channels` / `message.groups`, lacks history scopes, or the message mentioned the bot | Complete the Slack app setup; mentions go to the interactive flow      |
 | An image posted in the channel starts nothing        | Slack automations ingest text only                                                                                         | Add text to the message, or use an @mention                            |
 | The automation replies to every message              | No **Message Text** condition and no `NO_REPLY` instruction                                                                | Add a text condition, and tell the agent when to reply with `NO_REPLY` |
-| Alerts posted by a bot start nothing                 | **Trigger on bot messages** is off, the bot's id is not in the Slack User include list, or it posts only attachments       | Turn the setting on, list the bot id, and make sure it sets text       |
+| Alerts posted by a bot start nothing                 | **Trigger on bot messages** is off, or the bot's id is not in the Slack User include list                                  | Turn the setting on and list the bot id                                |
 | The form refuses a regex                             | The pattern exceeds 200 characters, uses a flag other than `i` or `m`, or does not compile                                 | Shorten or fix the pattern                                             |
 
 ## Next steps
