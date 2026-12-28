@@ -10,13 +10,14 @@ on:
       - "packages/daytona-infra/**"
       - "packages/e2b-infra/**"
       - "packages/boat-infra/**"
+      - "packages/ec2-infra/**"
       - "packages/modal-infra/**"
       - "packages/sandbox-runtime/**"
       - "packages/sandbox-images/**"
       - "packages/vercel-infra/**"
       - "packages/shared/src/types/integrations.ts"
       - "ruff.toml"
-      - "terraform/environments/production/modal.tf"
+      - "terraform/modules/cloudflare-environment/modal.tf"
       - "terraform/modules/modal-app/scripts/deploy.sh"
       - "!**/*.md"
       - "packages/sandbox-runtime/src/**"
@@ -30,13 +31,14 @@ on:
       - "packages/daytona-infra/**"
       - "packages/e2b-infra/**"
       - "packages/boat-infra/**"
+      - "packages/ec2-infra/**"
       - "packages/modal-infra/**"
       - "packages/sandbox-runtime/**"
       - "packages/sandbox-images/**"
       - "packages/vercel-infra/**"
       - "packages/shared/src/types/integrations.ts"
       - "ruff.toml"
-      - "terraform/environments/production/modal.tf"
+      - "terraform/modules/cloudflare-environment/modal.tf"
       - "terraform/modules/modal-app/scripts/deploy.sh"
       - "!**/*.md"
       - "packages/sandbox-runtime/src/**"
@@ -59,12 +61,12 @@ jobs:
         working-directory: packages/sandbox-runtime
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
       - name: Setup Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.12"
           cache: "pip"
@@ -86,12 +88,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
       - name: Setup Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.12"
           cache: "pip"
@@ -103,10 +105,10 @@ jobs:
           pip install -e "packages/modal-infra[dev]"
 
       - name: Run Ruff linter
-        run: ruff check packages/modal-infra/ packages/e2b-infra/ packages/daytona-infra/ packages/boat-infra/ packages/sandbox-images/
+        run: ruff check packages/modal-infra/ packages/e2b-infra/ packages/daytona-infra/ packages/boat-infra/ packages/ec2-infra/ packages/sandbox-images/
 
       - name: Run Ruff formatter check
-        run: ruff format --check packages/modal-infra/ packages/e2b-infra/ packages/daytona-infra/ packages/boat-infra/ packages/sandbox-images/
+        run: ruff format --check packages/modal-infra/ packages/e2b-infra/ packages/daytona-infra/ packages/boat-infra/ packages/ec2-infra/ packages/sandbox-images/
 
   typecheck-python:
     name: TypeCheck (Python)
@@ -117,12 +119,12 @@ jobs:
         working-directory: packages/modal-infra
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
       - name: Setup Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.12"
           cache: "pip"
@@ -147,12 +149,12 @@ jobs:
         working-directory: packages/sandbox-runtime
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
       - name: Setup Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.12"
           cache: "pip"
@@ -176,18 +178,18 @@ jobs:
         working-directory: packages/sandbox-runtime
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
       - name: Setup Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.12"
           cache: "pip"
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .nvmrc
 
@@ -213,20 +215,20 @@ jobs:
         working-directory: packages/modal-infra
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
       - name: Setup Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.12"
           cache: "pip"
 
       - name: Setup uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.9.7"
+          version: "0.14.0"
 
       - name: Install dependencies
         run: uv sync --frozen --extra dev
