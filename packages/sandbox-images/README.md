@@ -1,12 +1,12 @@
 # Sandbox images
 
-One build-only package owns platform dependencies for Modal, Daytona, E2B, Vercel, and Boat.
+One build-only package owns platform dependencies for Modal, Daytona, E2B, Vercel, Boat, and EC2.
 Provider adapters own native creation, uploads, snapshots, restores, provider overlays, and cleanup.
 The control plane does not consume build hashes or dependency inventories.
 
 ## Update dependencies
 
-From the repository root, with Python 3.12+, uv 0.9.7, Node 24+, and npm installed:
+From the repository root, with Python 3.12+, uv 0.14.0, Node 24+, and npm installed:
 
 ```bash
 # Edit toolchain.json, or sandbox-runtime/pyproject.toml for runtime dependencies.
@@ -17,7 +17,8 @@ npm run sandbox:images -- lock --check
 npm run sandbox:images -- plan --provider all
 ```
 
-`toolchain.json` owns tool versions and archive checksums. `targets.json` owns native substrate and
+`toolchain.json` owns tool versions and archive checksums, and its `references` map links each
+dependency to the page where its releases can be checked. `targets.json` owns native substrate and
 runtime-user differences. `locks/` contains frozen npm closures and hash-checked Python tool
 exports. Runtime requirements are exported from `sandbox-runtime/uv.lock` into the bundle's
 `runtime-requirements.txt` when it is packed, so they are never committed. Runtime environments are
@@ -35,13 +36,14 @@ launch environment.
 Install workspace dependencies with `npm ci` for Node adapters. Native operations require provider
 credentials and create billable temporary sandboxes; they do not deploy the control plane.
 
-| Provider | Configuration                                                               |
-| -------- | --------------------------------------------------------------------------- |
-| Modal    | Modal CLI credentials and intended environment                              |
-| Daytona  | DAYTONA_API_KEY, DAYTONA_BASE_SNAPSHOT name prefix; optional API URL/target |
-| E2B      | E2B_API_KEY, E2B_TEMPLATE_ID name prefix; optional API URL/CPU/memory       |
-| Vercel   | VERCEL_TOKEN, VERCEL_PROJECT_ID; optional team/API URL                      |
-| Boat     | BOAT_API_KEY, BOAT_BASE_SNAPSHOT name prefix; optional API URL/org/size     |
+| Provider | Configuration                                                                                 |
+| -------- | --------------------------------------------------------------------------------------------- |
+| Modal    | Modal CLI credentials and intended environment                                                |
+| Daytona  | DAYTONA_API_KEY, DAYTONA_BASE_SNAPSHOT name prefix; optional API URL/target                   |
+| E2B      | E2B_API_KEY, E2B_TEMPLATE_ID name prefix; optional API URL/CPU/memory                         |
+| Vercel   | VERCEL_TOKEN, VERCEL_PROJECT_ID; optional team/API URL                                        |
+| Boat     | BOAT_API_KEY, BOAT_BASE_SNAPSHOT name prefix; optional API URL/org/size                       |
+| EC2      | AWS credentials, EC2_SANDBOX_SUBNET_ID, EC2_SANDBOX_SECURITY_GROUP_ID, EC2_IMAGE_BUILD_BUCKET |
 
 ```bash
 npm run sandbox:images -- build --provider e2b --output /tmp/e2b-image.json

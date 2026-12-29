@@ -8,6 +8,7 @@ import type { Jobs } from "./jobs";
 import type { FetchClient, QueueMetricsSource } from "./platform-ports";
 import type { SessionRuntimeDispatch } from "./session/runtime-client";
 import type { ObjectStorage } from "./storage/object-storage";
+import type { Ec2SandboxApi } from "./sandbox/ec2-api";
 
 /**
  * The deployment's configuration: variables and secrets, every one a string,
@@ -43,6 +44,13 @@ export interface EnvConfig {
   GITHUB_APP_PRIVATE_KEY?: string;
   GITHUB_APP_INSTALLATION_ID?: string;
 
+  // Optional second GitHub App whose installation token submits code reviews,
+  // brokered to review sandboxes by GET /sessions/:id/review-token. All three
+  // unset means the deployment runs no reviewer App.
+  GITHUB_REVIEWER_APP_ID?: string;
+  GITHUB_REVIEWER_APP_PRIVATE_KEY?: string;
+  GITHUB_REVIEWER_APP_INSTALLATION_ID?: string;
+
   // GitLab secrets (for git operations and API access when SCM_PROVIDER=gitlab)
   GITLAB_ACCESS_TOKEN?: string;
   GITLAB_NAMESPACE?: string; // Group namespace to scope repository listing
@@ -51,6 +59,7 @@ export interface EnvConfig {
   DEPLOYMENT_NAME: string;
   APP_NAME?: string; // Display name for user-visible UI, PR footers, and HTTP User-Agent headers
   GITHUB_BOT_USERNAME: string; // GitHub App bot login used for self-origin checks
+  ENABLE_NOOP_PROVIDER?: string; // "true" exposes the noop test model provider
   SCM_PROVIDER?: string; // Source control provider for this deployment (default: github)
   WORKER_URL?: string; // Base URL for the worker (for callbacks)
   WEB_APP_URL?: string; // Base URL for the web app (for PR links)
@@ -60,7 +69,7 @@ export interface EnvConfig {
   ALLOWED_GITHUB_ORGS?: string;
   UNSAFE_ALLOW_ALL_USERS?: string;
   CF_ACCOUNT_ID?: string; // Cloudflare account ID
-  SANDBOX_PROVIDER?: string; // "modal" (default), "modal-vm", "daytona", "vercel", "e2b", or "boat"
+  SANDBOX_PROVIDER?: string; // "modal" (default), "modal-vm", "daytona", "vercel", "e2b", "boat", or "ec2"
   MODAL_WORKSPACE?: string; // Modal workspace name
   MODAL_ENVIRONMENT?: string; // Modal environment name for dashboard URLs
   MODAL_ENVIRONMENT_WEB_SUFFIX?: string; // Modal environment web suffix for endpoint URLs
@@ -95,10 +104,20 @@ export interface EnvConfig {
   BOAT_ORG?: string; // Optional Boat organization wallet sandboxes are billed to
   BOAT_SANDBOX_TYPE?: string; // Machine size when a session requests no resources: small, default (default), large, xlarge
 
+  EC2_SANDBOX_REGION?: string; // AWS region sandboxes launch in
+  EC2_SANDBOX_AMI_ID?: string; // Base AMI built by packages/ec2-infra
+  EC2_SANDBOX_INSTANCE_TYPE?: string; // Instance type for every sandbox; defaults to DEFAULT_EC2_SANDBOX_INSTANCE_TYPE
+  EC2_SANDBOX_SUBNET_ID?: string; // Subnet sandboxes launch into
+  EC2_SANDBOX_SECURITY_GROUP_ID?: string; // Security group for sandboxes
+  EC2_SANDBOX_INSTANCE_PROFILE_ARN?: string; // Instance profile for sandboxes; its role grants nothing
+  EC2_SANDBOX_CONTROL_PLANE_PRIVATE_HOST?: string; // DNS name resolving, inside the sandboxes' VPC, to the control plane's private address
+
   // Sandbox lifecycle configuration
   SANDBOX_INACTIVITY_TIMEOUT_MS?: string; // Inactivity timeout in ms; defaults to DEFAULT_INACTIVITY_CONFIG.timeoutMs
   SANDBOX_UNATTENDED_INACTIVITY_TIMEOUT_MS?: string; // Unattended inactivity timeout in ms; defaults to DEFAULT_INACTIVITY_CONFIG.unattendedTimeoutMs
   SANDBOX_BOOT_TIMEOUT_MS?: string; // Longest a connected sandbox may boot before it is failed, in ms; defaults to DEFAULT_BOOT_BUDGET_CONFIG
+  SANDBOX_RETENTION_MS?: string; // How long a stopped sandbox is kept, in ms, on providers that never delete one; defaults to DEFAULT_SANDBOX_RETENTION_CONFIG.retentionMs
+  SANDBOX_UNATTENDED_RETENTION_MS?: string; // The same for automation, GitHub bot, archived and cancelled sessions; defaults to DEFAULT_SANDBOX_RETENTION_CONFIG.unattendedRetentionMs
   EXECUTION_TIMEOUT_MS?: string; // Max processing time for one message before auto-fail, for sessions and for the automation runs watching them; overridden per session by sandboxTimeoutMs, and falls back to DEFAULT_SANDBOX_TIMEOUT_SECONDS
   SECRETS_CAP_ENFORCEMENT?: string; // "enforce" (default) fails spawn/build on oversized secret payloads; set "warn" to only log
   TEAMS_ENFORCEMENT?: string; // "off" | "shadow" (default) | "on"
@@ -122,6 +141,8 @@ export interface Platform {
   REPOS_CACHE: CacheStore;
   /** Media artifacts: screenshots, uploads, session media. */
   MEDIA_BUCKET: ObjectStorage;
+  /** EC2 control for the `ec2` sandbox provider; the Node host supplies it when that provider is selected. */
+  EC2_SANDBOXES?: Ec2SandboxApi;
   /** The slack-bot service, when deployed. */
   SLACK_BOT?: FetchClient;
   /** The linear-bot service, when deployed. */
